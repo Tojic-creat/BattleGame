@@ -1,5 +1,7 @@
 #pragma once
 
+#include "war/war.hpp"
+
 #include <QApplication>
 #include <QButtonGroup>
 #include <QCheckBox>

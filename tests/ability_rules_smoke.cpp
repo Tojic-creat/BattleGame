@@ -1,6 +1,4 @@
-#define main project_war_app_main
-#include "../src/main.cpp"
-#undef main
+#include "../src/war/war.hpp"
 
 #include <cassert>
 #include <iostream>
@@ -270,6 +268,22 @@ int main() {
         assert(restored.army1.wideLaneAt(1) == 1);
         assert(restored.army1.wideLaneAt(2) == 1);
         assert(restored.army1.wideDepthAt(2) == 1);
+    }
+
+    // 13. GameSession uses the Memento history to undo and redo a full game state.
+    {
+        Army a("A");
+        a.add(std::make_shared<GulyayGorod>());
+        Army b("B");
+        b.add(std::make_shared<GulyayGorod>());
+        GameSession session(std::move(a), std::move(b), 0, FormationType::Wall);
+
+        session.step();
+        assert(session.round == 1);
+        assert(session.undo());
+        assert(session.round == 0);
+        assert(session.redo());
+        assert(session.round == 1);
     }
 
     std::cout << "All Project War ability-rule smoke tests passed.\n";

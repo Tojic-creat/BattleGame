@@ -1,0 +1,39 @@
+{
+"Army1": {
+  "Name": "Армия А",
+  "Units": [
+    {"Health": 60, "WideBridgeLane": 0, "AttackDamage": 15, "Defense": 5, "Cost": 25, "Type": "LightInfantry", "IsAlive": true, "Buffs": []},
+    {"Health": 60, "WideBridgeLane": 1, "AttackDamage": 4, "Defense": 5, "Cost": 60, "Type": "Healer", "IsAlive": true, "Buffs": []},
+    {"Health": 120, "WideBridgeLane": 2, "AttackDamage": 25, "Defense": 15, "Cost": 50, "Type": "HeavyInfantry", "IsAlive": true, "Buffs": []},
+    {"Health": 120, "WideBridgeLane": 0, "AttackDamage": 25, "Defense": 15, "Cost": 50, "Type": "HeavyInfantry", "IsAlive": true, "Buffs": []},
+    {"Health": 50, "WideBridgeLane": 1, "AttackDamage": 7, "Defense": 4, "Cost": 60, "Type": "Wizard", "IsAlive": true, "Buffs": []},
+    {"Health": 120, "WideBridgeLane": 2, "AttackDamage": 25, "Defense": 15, "Cost": 50, "Type": "HeavyInfantry", "IsAlive": true, "Buffs": []},
+    {"Health": 120, "WideBridgeLane": 0, "AttackDamage": 25, "Defense": 15, "Cost": 50, "Type": "HeavyInfantry", "IsAlive": true, "Buffs": []},
+    {"Health": 120, "WideBridgeLane": 1, "AttackDamage": 25, "Defense": 15, "Cost": 50, "Type": "HeavyInfantry", "IsAlive": true, "Buffs": []},
+    {"Health": 120, "WideBridgeLane": 2, "AttackDamage": 25, "Defense": 15, "Cost": 50, "Type": "HeavyInfantry", "IsAlive": true, "Buffs": []},
+    {"Health": 120, "WideBridgeLane": 0, "AttackDamage": 25, "Defense": 15, "Cost": 50, "Type": "HeavyInfantry", "IsAlive": true, "Buffs": []}
+  ],
+  "TotalCost": 495
+},
+"Army2": {
+  "Name": "Армия Б",
+  "Units": [
+    {"Health": 60, "WideBridgeLane": 0, "AttackDamage": 4, "Defense": 5, "Cost": 60, "Type": "Healer", "IsAlive": true, "Buffs": []},
+    {"Health": 60, "WideBridgeLane": 1, "AttackDamage": 15, "Defense": 5, "Cost": 25, "Type": "LightInfantry", "IsAlive": true, "Buffs": []},
+    {"Health": 200, "WideBridgeLane": 2, "AttackDamage": 0, "Defense": 10, "Cost": 50, "Type": "GulyayGorod", "IsAlive": true, "Buffs": []},
+    {"Health": 50, "WideBridgeLane": 0, "AttackDamage": 10, "Defense": 3, "Cost": 40, "Type": "Archer", "IsAlive": true, "Buffs": []},
+    {"Health": 120, "WideBridgeLane": 1, "AttackDamage": 25, "Defense": 15, "Cost": 50, "Type": "HeavyInfantry", "IsAlive": true, "Buffs": []},
+    {"Health": 50, "WideBridgeLane": 2, "AttackDamage": 10, "Defense": 3, "Cost": 40, "Type": "Archer", "IsAlive": true, "Buffs": []},
+    {"Health": 60, "WideBridgeLane": 0, "AttackDamage": 15, "Defense": 5, "Cost": 25, "Type": "LightInfantry", "IsAlive": true, "Buffs": []},
+    {"Health": 60, "WideBridgeLane": 1, "AttackDamage": 15, "Defense": 5, "Cost": 25, "Type": "LightInfantry", "IsAlive": true, "Buffs": []},
+    {"Health": 60, "WideBridgeLane": 2, "AttackDamage": 15, "Defense": 5, "Cost": 25, "Type": "LightInfantry", "IsAlive": true, "Buffs": []},
+    {"Health": 120, "WideBridgeLane": 0, "AttackDamage": 25, "Defense": 15, "Cost": 50, "Type": "HeavyInfantry", "IsAlive": true, "Buffs": []},
+    {"Health": 120, "WideBridgeLane": 1, "AttackDamage": 25, "Defense": 15, "Cost": 50, "Type": "HeavyInfantry", "IsAlive": true, "Buffs": []},
+    {"Health": 50, "WideBridgeLane": 2, "AttackDamage": 7, "Defense": 4, "Cost": 60, "Type": "Wizard", "IsAlive": true, "Buffs": []}
+  ],
+  "TotalCost": 500
+},
+"RoundNumber": 0,
+"FormationType": "BridgeFormation",
+"SaveDate": "2026-12-16 10:39:07"
+}

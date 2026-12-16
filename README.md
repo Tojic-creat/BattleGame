@@ -48,7 +48,7 @@ cmake --build build-msvc --config Release
 
 Не смешивайте MinGW Qt с компилятором MSVC или наоборот.
 
-Откройте папку проекта через **Visual Studio → File → Open → Folder**. Когда Qt найден, CMake выводит сообщение `Qt 6 found: building graphical Project War application` и создаёт графическое приложение `project_war_cpp.exe`.
+Откройте папку проекта через **Visual Studio → File → Open → Folder**. Когда Qt найден, CMake выводит сообщение `Qt 6 Widgets found: building graphical application` и создаёт графическое приложение `project_war_cpp.exe`.
 
 Если Qt 6 не найден, CMake намеренно собирает консольный резервный вариант игрового движка. Чтобы получить графику, сначала установите Qt и повторно сконфигурируйте CMake с корректным `CMAKE_PREFIX_PATH`.
 
@@ -116,20 +116,39 @@ All Project War ability-rule smoke tests passed.
 2. **MedievalRussia.dll.** Оригинальный адаптер `GulyayGorod` использует внешнюю DLL, исходный код которой отсутствует. В C++ воспроизведены доступные из C# характеристики: 200 HP, 10 защиты, 0 атаки, стоимость 50. Формула входящего урона остаётся приближённой.
 3. **Сборка Qt в текущей среде не проверялась:** здесь отсутствуют библиотеки разработки Qt 6. Консольный C++20-резервный вариант собран успешно. Графическая конфигурация включается автоматически на машине с установленным Qt 6 Widgets.
 
-## Структура
+## Структура проекта
+
+Точка входа приложения находится в `src/main.cpp`. Игровая логика и паттерны вынесены в отдельные модули каталога `src/war/`.
 
 ```text
-project_war_cpp/
+ProjectWar/
 ├── CMakeLists.txt
 ├── README.md
+├── PATTERNS.md
 ├── build_mingw.ps1
 ├── src/
-│   ├── main.cpp       # игровой движок + точка входа
-│   └── qt_gui.hpp     # графический интерфейс Qt Widgets
+│   ├── main.cpp
+│   ├── qt_gui.hpp
+│   └── war/
+│       ├── war.hpp
+│       ├── common.hpp
+│       ├── json.hpp
+│       ├── configuration_manager.hpp / .cpp
+│       ├── units.hpp
+│       ├── buff_decorator.hpp / .cpp
+│       ├── army.hpp
+│       ├── unit_factory.hpp / .cpp
+│       ├── formation.hpp / .cpp
+│       ├── battlefield.hpp
+│       ├── save_system.hpp / .cpp
+│       ├── game_memento.hpp
+│       ├── game_session.hpp / .cpp
+│       └── console_game.hpp
 └── tests/
-    └── ability_rules_smoke.cpp  # проверки ключевых правил способностей
+    └── ability_rules_smoke.cpp
 ```
 
+Подробное описание использованных паттернов, классов и связей находится в [`PATTERNS.md`](PATTERNS.md).
 
 ## Подробный журнал и собственный звук гибели
 
