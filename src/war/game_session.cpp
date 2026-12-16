@@ -40,6 +40,7 @@ void GameSession::restore(SavedGame state) {
     round = state.round;
     formation = state.formation;
     resetBattlefield();
+    notifyObservers({GameEventType::StateRestored, round, "Состояние восстановлено"});
 }
 
 void GameSession::step() {
@@ -48,12 +49,34 @@ void GameSession::step() {
     ++round;
     battlefield->setRound(round);
     battlefield->resolveCombat();
+    notifyObservers({gameOver() ? GameEventType::BattleFinished : GameEventType::RoundAdvanced,
+                     round, gameOver() ? "Сражение завершено" : "Завершён игровой раунд"});
 }
 
 void GameSession::setFormation(FormationType value) {
     remember();
     formation = value;
     battlefield->setFormation(value);
+    notifyObservers({GameEventType::FormationChanged, round, "Изменено построение: " + formationName(value)});
+}
+
+void GameSession::addObserver(IGameObserver* observer) {
+    if (!observer) return;
+    if (std::find(observers_.begin(), observers_.end(), observer) == observers_.end())
+        observers_.push_back(observer);
+}
+
+void GameSession::removeObserver(IGameObserver* observer) {
+    observers_.erase(std::remove(observers_.begin(), observers_.end(), observer), observers_.end());
+}
+
+void GameSession::notifyObservers(const GameEvent& event) {
+    // Work on a snapshot so an observer may safely unsubscribe during callback.
+    const auto observers = observers_;
+    for (IGameObserver* observer : observers) {
+        if (observer && std::find(observers_.begin(), observers_.end(), observer) != observers_.end())
+            observer->onGameEvent(event);
+    }
 }
 
 } // namespace war

@@ -18,6 +18,22 @@
 
 Визуальное оформление повторяет палитру оригинального WPF-проекта: тёмно-синий фон, золотые акценты, отдельные цвета двух армий. Спрайты бойцов в Qt-версии рисуются средствами QPainter, то есть для базовой графики отдельные изображения не нужны.
 
+
+## Обязательные паттерны проектирования
+
+В проекте отдельно реализованы все восемь паттернов, требуемых для задания: **Command, Memento, Observer, Prototype, Decorator, Adapter, Factory Method и Abstract Factory**. Они находятся в самостоятельных модулях `src/war/`, а не сосредоточены в `main.cpp`.
+
+- **Command:** `game_command.hpp/.cpp` — команды следующего хода, отмены, повтора и смены построения; запускаются через `GameCommandInvoker`.
+- **Memento:** `game_memento.hpp`, `game_session.hpp/.cpp` — снимки состояния и история Undo/Redo.
+- **Observer:** `game_observer.hpp` и `GameSession` — уведомления графического интерфейса о ходе боя, восстановлении состояния и смене построения.
+- **Prototype:** `unit_prototype_registry.hpp/.cpp` и виртуальный `Unit::clone()` — создание копий лёгкой пехоты и лучников для способности мага.
+- **Decorator:** `buff_decorator.hpp/.cpp` — щит, шлем, конь и копьё добавляют характеристики без изменения исходных классов юнитов.
+- **Adapter:** `gulyay_gorod_adapter.hpp/.cpp` подключает отдельный модуль `legacy/gulyay_gorod.hpp/.cpp` к интерфейсу `Unit`.
+- **Factory Method:** `factory_method.hpp/.cpp` — отдельные создатели каждого типа юнита; `UnitFactory` выбирает нужного создателя.
+- **Abstract Factory:** `army_unit_abstract_factory.hpp/.cpp` — семейства юнитов для сбалансированной и оборонительной доктрин случайной армии.
+
+В конструкторе армий графической версии можно выбрать доктрину для каждой стороны перед случайной сборкой. Отличие Factory Method от Abstract Factory и роли классов подробно описаны в [`PATTERNS.md`](PATTERNS.md).
+
 ## Требования для графической версии
 
 - Windows 10/11;
@@ -115,7 +131,7 @@ ctest --test-dir build-tests --output-on-failure
 ## Отличия и ограничения переноса
 
 1. **WPF заменён Qt Widgets.** Графические экраны и базовая отрисовка перенесены на C++/Qt. Отрисовка бойцов выполнена векторно через `QPainter`; оригинальные XAML-шаблоны и MVVM-классы не копируются буквально.
-2. **MedievalRussia.dll.** Оригинальный адаптер `GulyayGorod` использует внешнюю DLL, исходный код которой отсутствует. В C++ воспроизведены доступные из C# характеристики: 200 HP, 10 защиты, 0 атаки, стоимость 50. Формула входящего урона остаётся приближённой.
+2. **MedievalRussia.dll.** В исходном архиве не было настоящей `MedievalRussia.dll` или её исходников. Поэтому создан отдельный компонент `legacy::GulyayGorodModule` с документированными характеристиками, а `GulyayGorodAdapter` подключает его к `Unit`. Известная формула урона воспроизведена приближённо. При получении настоящего внешнего модуля можно заменить реализацию Adaptee, сохранив интерфейс Adapter.
 3. **Сборка Qt в текущей среде не проверялась:** здесь отсутствуют библиотеки разработки Qt 6. Консольный C++20-резервный вариант собран успешно. Графическая конфигурация включается автоматически на машине с установленным Qt 6 Widgets.
 
 ## Структура проекта
@@ -137,14 +153,21 @@ ProjectWar/
 │       ├── json.hpp
 │       ├── configuration_manager.hpp / .cpp
 │       ├── units.hpp
-│       ├── buff_decorator.hpp / .cpp
 │       ├── army.hpp
+│       ├── factory_method.hpp / .cpp
 │       ├── unit_factory.hpp / .cpp
+│       ├── army_unit_abstract_factory.hpp / .cpp
+│       ├── unit_prototype_registry.hpp / .cpp
+│       ├── buff_decorator.hpp / .cpp
+│       ├── gulyay_gorod_adapter.hpp / .cpp
+│       ├── legacy/gulyay_gorod.hpp / .cpp
 │       ├── formation.hpp / .cpp
 │       ├── battlefield.hpp
-│       ├── save_system.hpp / .cpp
+│       ├── game_command.hpp / .cpp
+│       ├── game_observer.hpp
 │       ├── game_memento.hpp
 │       ├── game_session.hpp / .cpp
+│       ├── save_system.hpp / .cpp
 │       └── console_game.hpp
 └── tests/
     └── ability_rules_smoke.cpp

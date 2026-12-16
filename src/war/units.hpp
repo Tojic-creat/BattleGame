@@ -13,6 +13,9 @@ public:
 
     virtual int health() const { return health_; }
     virtual void setHealth(int value) { health_ = std::clamp(value, 0, maxHealth_); }
+    // Used only by save/load and Memento restoration. Adapters may need to
+    // delegate restoration to a legacy component with a different API.
+    virtual void restoreHealth(int value) { setHealth(value); }
     virtual int maxHealth() const { return maxHealth_; }
     virtual int attackDamage() const { return attack_; }
     virtual int defense() const { return defense_; }
@@ -115,25 +118,9 @@ private:
     int range_;
 };
 
-// The original C# adapter delegates this object to MedievalRussia.dll.
-// That DLL's implementation is not included as source, so the C++ class uses
-// the public adapter contract: 200 HP, 10 defence, 0 attack, cost 50.
-class GulyayGorod final : public Unit {
-public:
-    GulyayGorod() : Unit(200, 0, 10, 50) {}
-    std::string typeName() const override { return "GulyayGorod"; }
-    // Match the C# adapter: it exposes a read-only Health property. The
-    // original setter intentionally does nothing, while TakeDamage delegates
-    // directly to MedievalRussia.dll. The exact DLL formula is unavailable;
-    // this port uses the common Unit defence formula as its best approximation.
-    void setHealth(int) override {}
-    void takeDamage(int damage) override {
-        if (damage <= 0 || health_ <= 0) return;
-        const int actual = std::max(0, damage - defense());
-        health_ = std::max(0, health_ - actual);
-    }
-    void hit(Unit&) override {} // defensive structure does not attack
-};
+// Gulyay-Gorod is deliberately not implemented here. Its legacy implementation
+// lives in gulyay_gorod.hpp/.cpp and is exposed to the Unit hierarchy through
+// GulyayGorodAdapter (Adapter pattern).
 
 
 } // namespace war

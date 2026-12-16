@@ -16,6 +16,12 @@ static Army armyWithFortresses(const std::string& name, int count) {
     return result;
 }
 
+
+struct TestGameObserver final : IGameObserver {
+    std::vector<GameEvent> received;
+    void onGameEvent(const GameEvent& event) override { received.push_back(event); }
+};
+
 int main() {
     ConfigurationManager::instance().damageLoggingEnabled = false;
 
@@ -305,6 +311,115 @@ int main() {
         assert(session.round == 0);
         assert(session.redo());
         assert(session.round == 1);
+    }
+
+    // 15. Factory Method: each concrete creator returns its requested Unit product.
+    {
+        assert(UnitFactory::create("LightInfantry")->typeName() == "LightInfantry");
+        assert(UnitFactory::create("HeavyInfantry")->typeName() == "HeavyInfantry");
+        assert(UnitFactory::create("Archer")->typeName() == "Archer");
+        assert(UnitFactory::create("GulyayGorod")->typeName() == "GulyayGorod");
+    }
+
+    // 16. Abstract Factory: the two army doctrines provide different compatible
+    // product families, and ArmyComposer respects the supplied budget.
+    {
+        BalancedArmyFactory balanced;
+        DefensiveArmyFactory defensive;
+        auto balancedArcher = std::dynamic_pointer_cast<Archer>(balanced.createArcher());
+        auto defensiveArcher = std::dynamic_pointer_cast<Archer>(defensive.createArcher());
+        assert(balancedArcher && defensiveArcher);
+        assert(balancedArcher->power() == 25);
+        assert(defensiveArcher->power() == 30);
+        std::mt19937 rng(12345);
+        Army generated = ArmyComposer::createRandomArmy(500, "Abstract Factory", rng, defensive);
+        assert(!generated.units().empty());
+        assert(generated.totalCost() <= 500);
+    }
+
+    // 17. Prototype: the wizard's registry clones an approved unit type and
+    // preserves the original unit's health at the moment of cloning.
+    {
+        UnitPrototypeRegistry registry;
+        assert(registry.supports("LightInfantry"));
+        assert(registry.supports("Archer"));
+        assert(!registry.supports("HeavyInfantry"));
+        LightInfantry prototype;
+        prototype.setHealth(37);
+        auto copy = registry.createClone(prototype, 37);
+        assert(copy && copy->typeName() == "LightInfantry");
+        assert(copy->health() == 37);
+        Wizard nonCloneable;
+        assert(!registry.createClone(nonCloneable, 50));
+        Archer tunedArcher(31, 14);
+        auto archerCopy = std::dynamic_pointer_cast<Archer>(registry.createClone(tunedArcher, 22));
+        assert(archerCopy && archerCopy->power() == 31 && archerCopy->range() == 14);
+        assert(archerCopy->health() == 22);
+    }
+
+    // 18. Adapter: the Unit interface delegates reads and damage to the
+    // separate legacy Gulyay-Gorod module; persistence restores its health.
+    {
+        auto structure = std::make_shared<GulyayGorodAdapter>();
+        assert(structure->health() == 200);
+        assert(structure->defense() == 10);
+        assert(structure->attackDamage() == 0);
+        structure->takeDamage(15);
+        assert(structure->health() == 195);
+        structure->setHealth(170); // read-only legacy contract
+        assert(structure->health() == 195);
+        structure->restoreHealth(123); // save/load restoration hook
+        assert(structure->health() == 123);
+        assert(structure->adaptee() != nullptr);
+    }
+
+    // 19. Save/load preserves the configurable products created by Abstract
+    // Factory and restores health in the adapted Gulyay-Gorod component.
+    {
+        Army a("Configured family");
+        a.add(std::make_shared<Archer>(31, 14));
+        a.add(std::make_shared<Healer>(16, 2));
+        a.add(std::make_shared<Wizard>(25));
+        auto structure = std::make_shared<GulyayGorodAdapter>();
+        structure->restoreHealth(123);
+        a.add(structure);
+        Army b("Enemy");
+        b.add(std::make_shared<GulyayGorodAdapter>());
+        const auto saved = serializeGame(a, b, 7, FormationType::WideBridge);
+        const auto restored = deserializeGame(saved);
+        const auto archer = std::dynamic_pointer_cast<Archer>(restored.army1.units()[0]);
+        const auto healer = std::dynamic_pointer_cast<Healer>(restored.army1.units()[1]);
+        const auto wizard = std::dynamic_pointer_cast<Wizard>(restored.army1.units()[2]);
+        const auto restoredStructure = std::dynamic_pointer_cast<GulyayGorodAdapter>(restored.army1.units()[3]);
+        assert(archer && archer->power() == 31 && archer->range() == 14);
+        assert(healer && healer->power() == 16 && healer->range() == 2);
+        assert(wizard && wizard->cloneChance() == 25);
+        assert(restoredStructure && restoredStructure->health() == 123);
+    }
+
+    // 20. Command and Observer: GUI-style actions are dispatched as commands;
+    // GameSession publishes state changes to subscribed observers.
+    {
+        GameSession session(armyWithFortresses("A", 2), armyWithFortresses("B", 2), 0, FormationType::Bridge);
+        TestGameObserver observer;
+        session.addObserver(&observer);
+        GameCommandInvoker invoker;
+        assert(invoker.execute(session, std::make_unique<NextRoundCommand>()));
+        assert(session.round == 1);
+        assert(!observer.received.empty());
+        assert(observer.received.back().type == GameEventType::RoundAdvanced);
+        assert(invoker.execute(session, std::make_unique<UndoGameCommand>()));
+        assert(session.round == 0);
+        assert(observer.received.back().type == GameEventType::StateRestored);
+        assert(invoker.execute(session, std::make_unique<RedoGameCommand>()));
+        assert(session.round == 1);
+        assert(invoker.execute(session, std::make_unique<ChangeFormationCommand>(FormationType::Wall)));
+        assert(session.formation == FormationType::Wall);
+        assert(observer.received.back().type == GameEventType::FormationChanged);
+        session.removeObserver(&observer);
+        const auto count = observer.received.size();
+        session.step();
+        assert(observer.received.size() == count);
     }
 
     std::cout << "All Project War ability-rule smoke tests passed.\n";

@@ -1,5 +1,6 @@
 #pragma once
 #include "game_session.hpp"
+#include "game_command.hpp"
 #include "configuration_manager.hpp"
 #include "unit_factory.hpp"
 
@@ -50,6 +51,7 @@ public:
     }
 private:
     std::mt19937 rng_;
+    GameCommandInvoker commandInvoker_;
 
     Army configureArmy(const std::string& label) {
         std::cout << "\n--- Настройка " << label << " ---\n";
@@ -198,7 +200,7 @@ private:
     }
     void changeFormation(GameSession& session) {
         auto value = chooseFormation();
-        session.setFormation(value);
+        commandInvoker_.execute(session, std::make_unique<ChangeFormationCommand>(value));
         std::cout << "Построение изменено: " << formationName(value) << '\n';
     }
     void battleMenu(GameSession& session) {
@@ -220,13 +222,11 @@ private:
             const std::string choice = readLine("Ваш выбор: ");
             if (std::cin.eof()) return;
             try {
-                if (choice == "1") session.step();
-                else if (choice == "2") {
-                    session.remember();
+                if (choice == "1") {
+                    commandInvoker_.execute(session, std::make_unique<NextRoundCommand>());
+                } else if (choice == "2") {
                     while (!session.gameOver()) {
-                        ++session.round;
-                        session.battlefield->setRound(session.round);
-                        session.battlefield->resolveCombat();
+                        commandInvoker_.execute(session, std::make_unique<NextRoundCommand>());
                     }
                     std::cout << "Авто-бой завершён.\n";
                     readLine("Enter — продолжить...");
@@ -234,8 +234,8 @@ private:
                 else if (choice == "4") { saveSession(session); readLine("Enter — продолжить..."); }
                 else if (choice == "5") changeFormation(session);
                 else if (choice == "6" || choice == "") return;
-                else if (choice == "7") std::cout << (session.undo() ? "Действие отменено.\n" : "Нет действий для отмены.\n");
-                else if (choice == "8") std::cout << (session.redo() ? "Действие повторено.\n" : "Нет действий для повтора.\n");
+                else if (choice == "7") std::cout << (commandInvoker_.execute(session, std::make_unique<UndoGameCommand>()) ? "Действие отменено.\n" : "Нет действий для отмены.\n");
+                else if (choice == "8") std::cout << (commandInvoker_.execute(session, std::make_unique<RedoGameCommand>()) ? "Действие повторено.\n" : "Нет действий для повтора.\n");
                 else std::cout << "Неизвестный пункт меню.\n";
             } catch (const std::exception& e) { std::cout << "Ошибка: " << e.what() << '\n'; }
         }

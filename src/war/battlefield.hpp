@@ -3,6 +3,8 @@
 #include "buff_decorator.hpp"
 #include "configuration_manager.hpp"
 #include "formation.hpp"
+#include "unit_prototype_registry.hpp"
+#include "gulyay_gorod_adapter.hpp"
 
 namespace war {
 
@@ -90,6 +92,7 @@ private:
     int currentRound_{0};
     std::vector<std::string> allLogs_;
     std::vector<std::string> roundLogs_;
+    UnitPrototypeRegistry prototypes_;
     static std::mt19937& randomEngine() {
         static std::mt19937 rng(std::random_device{}());
         return rng;
@@ -411,7 +414,10 @@ private:
                     continue;
                 }
                 if (std::uniform_int_distribution<int>(0, 99)(randomEngine()) < wizard->cloneChance()) {
-                    auto clone = action.target->clone();
+                    const Unit* clonePrototype = action.target->baseUnit();
+                    auto clone = clonePrototype
+                        ? prototypes_.createClone(*clonePrototype, action.target->health())
+                        : nullptr;
                     if (clone) {
                         const int copiedHealth = action.target->health();
                         Army& ownerArmy = armyContaining(action.owner.get());

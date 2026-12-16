@@ -15,8 +15,19 @@ std::string serializeArmy(const Army& army) {
             << ", \"WideBridgeLane\": " << army.wideLaneAt(i)
             << ", \"AttackDamage\": " << u->attackDamage()
             << ", \"Defense\": " << u->defense()
-            << ", \"Cost\": " << u->cost()
-            << ", \"Type\": \"" << u->typeName() << "\", \"IsAlive\": " << (u->health() > 0 ? "true" : "false")
+            << ", \"Cost\": " << u->cost();
+        const Unit* base = u->baseUnit();
+        if (const auto* archer = dynamic_cast<const Archer*>(base)) {
+            out << ", \"SpecialPower\": " << archer->power()
+                << ", \"AbilityRange\": " << archer->range();
+        } else if (const auto* healer = dynamic_cast<const Healer*>(base)) {
+            out << ", \"SpecialPower\": " << healer->power()
+                << ", \"AbilityRange\": " << healer->range();
+        } else if (const auto* wizard = dynamic_cast<const Wizard*>(base)) {
+            out << ", \"SpecialPower\": " << wizard->cloneChance()
+                << ", \"AbilityRange\": " << wizard->range();
+        }
+        out << ", \"Type\": \"" << u->typeName() << "\", \"IsAlive\": " << (u->health() > 0 ? "true" : "false")
             << ", \"Buffs\": [";
         const auto buffs = getBuffTypes(u);
         for (std::size_t j = 0; j < buffs.size(); ++j) {
@@ -66,8 +77,10 @@ Army deserializeArmy(const Json& data) {
         const int health = getInt(row, "Health", 0);
         const bool alive = getBool(row, "IsAlive", true);
         if (!alive) continue;
-        auto unit = UnitFactory::create(type);
-        unit->setHealth(health);
+        const int specialPower = getInt(row, "SpecialPower", -1);
+        const int abilityRange = getInt(row, "AbilityRange", -1);
+        auto unit = UnitFactory::createConfigured(type, specialPower, abilityRange);
+        unit->restoreHealth(health);
         std::vector<std::string> buffs;
         if (const Json* values = row.find("Buffs")) {
             if (const auto* array = values->arrayValue())

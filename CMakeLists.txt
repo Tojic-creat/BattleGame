@@ -10,6 +10,12 @@ option(PROJECT_WAR_BUILD_TESTS "Build Project War smoke tests" ON)
 
 add_library(project_war_core
     src/war/configuration_manager.cpp
+    src/war/legacy/gulyay_gorod.cpp
+    src/war/gulyay_gorod_adapter.cpp
+    src/war/factory_method.cpp
+    src/war/army_unit_abstract_factory.cpp
+    src/war/unit_prototype_registry.cpp
+    src/war/game_command.cpp
     src/war/buff_decorator.cpp
     src/war/formation.cpp
     src/war/game_session.cpp

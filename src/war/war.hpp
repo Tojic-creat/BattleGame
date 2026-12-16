@@ -12,3 +12,10 @@
 #include "save_system.hpp"
 #include "unit_factory.hpp"
 #include "units.hpp"
+
+#include "army_unit_abstract_factory.hpp"
+#include "factory_method.hpp"
+#include "game_command.hpp"
+#include "game_observer.hpp"
+#include "gulyay_gorod_adapter.hpp"
+#include "unit_prototype_registry.hpp"

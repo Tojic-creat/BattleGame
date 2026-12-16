@@ -1,15 +1,36 @@
 #include "unit_factory.hpp"
+#include "factory_method.hpp"
+#include "army_unit_abstract_factory.hpp"
 
 namespace war {
 
 std::shared_ptr<Unit> UnitFactory::create(const std::string& type) {
-    if (type == "LightInfantry") return std::make_shared<LightInfantry>();
-    if (type == "HeavyInfantry") return std::make_shared<HeavyInfantry>();
-    if (type == "Archer") return std::make_shared<Archer>();
-    if (type == "Healer") return std::make_shared<Healer>();
-    if (type == "Wizard") return std::make_shared<Wizard>();
-    if (type == "GulyayGorod") return std::make_shared<GulyayGorod>();
-    throw std::invalid_argument("Неизвестный тип юнита: " + type);
+    std::unique_ptr<UnitCreator> creator;
+    if (type == "LightInfantry") creator = std::make_unique<LightInfantryCreator>();
+    else if (type == "HeavyInfantry") creator = std::make_unique<HeavyInfantryCreator>();
+    else if (type == "Archer") creator = std::make_unique<ArcherCreator>();
+    else if (type == "Healer") creator = std::make_unique<HealerCreator>();
+    else if (type == "Wizard") creator = std::make_unique<WizardCreator>();
+    else if (type == "GulyayGorod") creator = std::make_unique<GulyayGorodCreator>();
+    else throw std::invalid_argument("Неизвестный тип юнита: " + type);
+    return creator->create();
+}
+
+std::shared_ptr<Unit> UnitFactory::createConfigured(const std::string& type,
+                                                     int specialPower,
+                                                     int abilityRange) {
+    if (type == "Archer") {
+        return ArcherCreator(specialPower > 0 ? specialPower : 25,
+                             abilityRange > 0 ? abilityRange : 10).create();
+    }
+    if (type == "Healer") {
+        return HealerCreator(specialPower > 0 ? specialPower : 10,
+                             abilityRange > 0 ? abilityRange : 1).create();
+    }
+    if (type == "Wizard") {
+        return WizardCreator(specialPower > 0 ? specialPower : 10).create();
+    }
+    return create(type);
 }
 
 std::vector<std::string> UnitFactory::supportedTypes() {
@@ -17,24 +38,13 @@ std::vector<std::string> UnitFactory::supportedTypes() {
 }
 
 Army UnitFactory::randomArmy(int budget, const std::string& name, std::mt19937& rng) {
-    if (budget <= 0) throw std::invalid_argument("Бюджет должен быть положительным");
-    Army army(name);
-    int remaining = budget;
-    const std::array<std::pair<std::string, int>, 6> units{{
-        {"LightInfantry", 25}, {"HeavyInfantry", 50}, {"Archer", 40},
-        {"Healer", 60}, {"Wizard", 60}, {"GulyayGorod", 50}
-    }};
-    while (true) {
-        std::vector<std::string> affordable;
-        for (const auto& [type, cost] : units)
-            if (cost <= remaining) affordable.push_back(type);
-        if (affordable.empty()) break;
-        std::uniform_int_distribution<std::size_t> pick(0, affordable.size() - 1);
-        auto unit = create(affordable[pick(rng)]);
-        remaining -= unit->cost();
-        army.add(std::move(unit));
-    }
-    return army;
+    const BalancedArmyFactory defaultFamily;
+    return ArmyComposer::createRandomArmy(budget, name, rng, defaultFamily);
+}
+
+Army UnitFactory::randomArmy(int budget, const std::string& name, std::mt19937& rng,
+                             const IArmyUnitFamilyFactory& familyFactory) {
+    return ArmyComposer::createRandomArmy(budget, name, rng, familyFactory);
 }
 
 Army UnitFactory::manualArmy(int budget, const std::string& name,

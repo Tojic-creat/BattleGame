@@ -5,6 +5,7 @@
 #include <QApplication>
 #include <QButtonGroup>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDialog>
 #include <QFileDialog>
 #include <QFormLayout>
@@ -64,7 +65,7 @@ inline QString unitAbility(const std::string& type) {
     if (type == "HeavyInfantry") return QStringLiteral("Высокая защита и здоровье; принимает баффы");
     if (type == "Archer") return QStringLiteral("Дальний выстрел");
     if (type == "Healer") return QStringLiteral("50%: лечит лёгкого/лучника в радиусе 1 клетки");
-    if (type == "Wizard") return QStringLiteral("10%: клонирует лёгкого/лучника в радиусе 1 клетки");
+    if (type == "Wizard") return QStringLiteral("10–15%: клонирует лёгкого/лучника в радиусе 1 клетки");
     if (type == "GulyayGorod") return QStringLiteral("Защитное сооружение");
     return {};
 }
@@ -379,7 +380,7 @@ private:
     }
 };
 
-class ProjectWarWindow final : public QMainWindow {
+class ProjectWarWindow final : public QMainWindow, public IGameObserver {
 public:
     ProjectWarWindow() : rng_(std::random_device{}()) {
         QSettings savedSettings;
@@ -430,16 +431,23 @@ public:
                 refreshBattle();
                 return;
             }
-            ++session_->round;
-            session_->battlefield->setRound(session_->round);
-            session_->battlefield->resolveCombat();
-            refreshBattle();
+            commandInvoker_.execute(*session_, std::make_unique<NextRoundCommand>());
         });
+    }
+
+    ~ProjectWarWindow() override {
+        if (session_) session_->removeObserver(this);
+    }
+
+    void onGameEvent(const GameEvent&) override {
+        // Observer callback: the game session notifies the GUI after state changes.
+        refreshBattle();
     }
 
 private:
     QStackedWidget* pages_{nullptr};
     std::unique_ptr<GameSession> session_;
+    GameCommandInvoker commandInvoker_;
     Army builderA_{"Армия А"};
     Army builderB_{"Армия Б"};
     int budget_{500};
@@ -589,14 +597,27 @@ private:
         if (isA) armyAList_ = list; else armyBList_ = list;
         auto* remove = makeButton(QStringLiteral("УДАЛИТЬ ВЫБРАННОГО"));
         auto* random = makeButton(QStringLiteral("СЛУЧАЙНАЯ АРМИЯ"), "gold");
+        auto* doctrine = new QComboBox;
+        doctrine->addItem(QStringLiteral("Сбалансированная доктрина"));
+        doctrine->addItem(QStringLiteral("Оборонительная доктрина"));
+        doctrine->setToolTip(QStringLiteral(
+            "Абстрактная фабрика создаёт семейство юнитов. Сбалансированная: лучник 25, лекарь 10, маг 10%. "
+            "Оборонительная: лучник 30, лекарь 12, маг 15%."));
         auto* controls = new QHBoxLayout;
         controls->addWidget(remove); controls->addWidget(random);
-        layout->addWidget(title); layout->addWidget(cost); layout->addWidget(list, 1); layout->addLayout(controls);
+        layout->addWidget(title); layout->addWidget(cost); layout->addWidget(list, 1);
+        layout->addWidget(doctrine); layout->addLayout(controls);
         connect(remove, &QPushButton::clicked, this, [this, isA, list] { removeSelectedUnit(isA, list->currentRow()); });
-        connect(random, &QPushButton::clicked, this, [this, isA] {
+        connect(random, &QPushButton::clicked, this, [this, isA, doctrine] {
             Army& army = isA ? builderA_ : builderB_;
             const std::string name = army.name();
-            army = UnitFactory::randomArmy(budget_, name, rng_);
+            if (doctrine->currentIndex() == 0) {
+                const BalancedArmyFactory factory;
+                army = UnitFactory::randomArmy(budget_, name, rng_, factory);
+            } else {
+                const DefensiveArmyFactory factory;
+                army = UnitFactory::randomArmy(budget_, name, rng_, factory);
+            }
             refreshBuilder();
         });
         return panel;
@@ -679,6 +700,7 @@ private:
                 return;
             }
             session_ = std::make_unique<GameSession>(std::move(builderA_), std::move(builderB_), 0, builderFormation_);
+            session_->addObserver(this);
             showBattlePage();
         });
         refreshBuilder();
@@ -763,7 +785,7 @@ private:
             QStringLiteral("Лёгкий пехотинец — усиливает соседнего тяжёлого (если есть свободный бафф).\n"
                            "Лучник — стреляет по противнику.\n"
                            "Лекарь — 50% шанс вылечить лёгкого/лучника рядом (1 клетка).\n"
-                           "Маг — 10% шанс создать копию лёгкого/лучника рядом (1 клетка)."));
+                           "Маг — 10–15% шанс создать копию лёгкого/лучника рядом (1 клетка; зависит от доктрины)."));
         abilityInfo->setWordWrap(true);
         abilityInfo->setStyleSheet("color:#c4cbd5; font-size:10px; line-height:1.2; padding:5px; background:#111925; border:1px solid #303b4b; border-radius:4px;");
         sideLayout->addWidget(abilityTitle);
@@ -788,20 +810,23 @@ private:
         root->addWidget(logPanel, 1);
 
         connect(next, &QPushButton::clicked, this, [this] {
-            if (session_ && !session_->gameOver()) { session_->step(); refreshBattle(); }
+            if (session_) commandInvoker_.execute(*session_, std::make_unique<NextRoundCommand>());
         });
         connect(autoBattleButton_, &QPushButton::clicked, this, [this] {
             if (autoBattleTimer_.isActive()) {
                 autoBattleTimer_.stop();
                 autoBattleButton_->setText(QStringLiteral("АВТОБОЙ ДО КОНЦА"));
             } else if (session_ && !session_->gameOver()) {
-                session_->remember();
                 autoBattleButton_->setText(QStringLiteral("ОСТАНОВИТЬ АВТОБОЙ"));
                 autoBattleTimer_.start();
             }
         });
-        connect(undo, &QPushButton::clicked, this, [this] { if (session_) { autoBattleTimer_.stop(); session_->undo(); refreshBattle(); } });
-        connect(redo, &QPushButton::clicked, this, [this] { if (session_) { autoBattleTimer_.stop(); session_->redo(); refreshBattle(); } });
+        connect(undo, &QPushButton::clicked, this, [this] {
+            if (session_) { autoBattleTimer_.stop(); commandInvoker_.execute(*session_, std::make_unique<UndoGameCommand>()); }
+        });
+        connect(redo, &QPushButton::clicked, this, [this] {
+            if (session_) { autoBattleTimer_.stop(); commandInvoker_.execute(*session_, std::make_unique<RedoGameCommand>()); }
+        });
         connect(fullLog, &QPushButton::clicked, this, [this] { showFullLog(); });
         connect(save, &QPushButton::clicked, this, [this] { saveCurrentGame(); });
         connect(formation, &QPushButton::clicked, this, [this] { chooseBattleFormation(); });
@@ -860,6 +885,7 @@ private:
         try {
             auto saved = loadGame(file.toStdString());
             session_ = std::make_unique<GameSession>(std::move(saved.army1), std::move(saved.army2), saved.round, saved.formation);
+            session_->addObserver(this);
             showBattlePage();
         } catch (const std::exception& e) {
             QMessageBox::critical(this, QStringLiteral("Ошибка загрузки"), qstr(e.what()));
@@ -872,8 +898,7 @@ private:
         bool ok = false;
         const QString selected = QInputDialog::getItem(this, QStringLiteral("Построение"), QStringLiteral("Выберите боевое построение:"), options, static_cast<int>(session_->formation), false, &ok);
         if (!ok) return;
-        session_->setFormation(parseFormation(selected.toStdString()));
-        refreshBattle();
+        commandInvoker_.execute(*session_, std::make_unique<ChangeFormationCommand>(parseFormation(selected.toStdString())));
     }
 
     void showFullLog() {
