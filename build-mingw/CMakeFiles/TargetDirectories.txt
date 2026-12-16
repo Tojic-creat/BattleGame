@@ -1,0 +1,3 @@
+C:/Users/Home user/Desktop/ProjectWar_CPP_Frontline_Advance/build-mingw/CMakeFiles/project_war_cpp.dir
+C:/Users/Home user/Desktop/ProjectWar_CPP_Frontline_Advance/build-mingw/CMakeFiles/edit_cache.dir
+C:/Users/Home user/Desktop/ProjectWar_CPP_Frontline_Advance/build-mingw/CMakeFiles/rebuild_cache.dir

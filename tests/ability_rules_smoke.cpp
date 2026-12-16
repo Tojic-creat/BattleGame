@@ -1,0 +1,277 @@
+#define main project_war_app_main
+#include "../src/main.cpp"
+#undef main
+
+#include <cassert>
+#include <iostream>
+
+using namespace war;
+
+static bool containsText(const std::vector<std::string>& logs, const std::string& needle) {
+    for (const auto& line : logs) if (line.find(needle) != std::string::npos) return true;
+    return false;
+}
+
+static Army armyWithFortresses(const std::string& name, int count) {
+    Army result(name);
+    for (int i = 0; i < count; ++i) result.add(std::make_shared<GulyayGorod>());
+    return result;
+}
+
+int main() {
+    ConfigurationManager::instance().damageLoggingEnabled = false;
+
+    // 1. Light infantry deals the same damage to heavy infantry as to a normal
+    // light infantryman (15 attack - 5 regular infantry defence = 10 HP).
+    {
+        LightInfantry light;
+        HeavyInfantry heavy;
+        LightInfantry ordinaryTarget;
+        const int heavyBefore = heavy.health();
+        const int ordinaryBefore = ordinaryTarget.health();
+        light.hit(heavy);
+        light.hit(ordinaryTarget);
+        const int heavyDamage = heavyBefore - heavy.health();
+        const int ordinaryDamage = ordinaryBefore - ordinaryTarget.health();
+        assert(heavyDamage == 10);
+        assert(heavyDamage == ordinaryDamage);
+
+        auto protectedHeavy = makeBuff(BuffType::Shield, std::make_shared<HeavyInfantry>());
+        const int protectedBefore = protectedHeavy->health();
+        light.hit(*protectedHeavy);
+        assert(protectedBefore - protectedHeavy->health() == ordinaryDamage);
+    }
+
+    // 2. Every regular attack log identifies attacker team/unit and target team/unit.
+    {
+        Army attackers("Красная армия");
+        attackers.add(std::make_shared<LightInfantry>());
+        Army defenders("Синяя армия");
+        defenders.add(std::make_shared<HeavyInfantry>());
+        Battlefield field(attackers, defenders, FormationType::Wall);
+        field.setRound(3);
+        field.resolveCombat();
+        assert(containsText(field.allLogs(), "команда «Красная армия»"));
+        assert(containsText(field.allLogs(), "лёгкий пехотинец №1"));
+        assert(containsText(field.allLogs(), "команда «Синяя армия»"));
+        assert(containsText(field.allLogs(), "тяжёлый пехотинец №1"));
+        assert(containsText(field.allLogs(), "нанес урон 10 HP"));
+    }
+
+    // 3. Buff support is not blocked by the formation's front-line gate and
+    // selects a heavy one cell away in the three-column formation.
+    {
+        Army a("A");
+        auto light = std::make_shared<LightInfantry>();
+        a.add(light);
+        a.add(std::make_shared<GulyayGorod>());
+        a.add(std::make_shared<GulyayGorod>());
+        auto heavy = std::make_shared<HeavyInfantry>();
+        a.add(heavy); // index 3: next row, same lane as light at index 0
+        Army b = armyWithFortresses("B", 3);
+        Battlefield field(a, b, FormationType::WideBridge);
+        field.resolveCombat();
+        assert(!buffList(a.units()[3]).empty());
+    }
+
+    // 3. Healer has a 50% chance. Across independent battles both success and
+    // failure should be observable, with a distribution around one half.
+    {
+        int successes = 0;
+        int failures = 0;
+        for (int trial = 0; trial < 120; ++trial) {
+            Army a("A");
+            auto light = std::make_shared<LightInfantry>();
+            light->setHealth(50);
+            a.add(light);
+            a.add(std::make_shared<Healer>());
+            Army b = armyWithFortresses("B", 2);
+            Battlefield field(a, b, FormationType::Bridge);
+            field.resolveCombat();
+            successes += containsText(field.allLogs(), "восстановил") ? 1 : 0;
+            failures += containsText(field.allLogs(), "попытка не сработала (шанс 50%)") ? 1 : 0;
+        }
+        assert(successes > 20 && successes < 100);
+        assert(failures > 20 && failures < 100);
+    }
+
+    // 4. Healer can reach one cell away along the wide bridge's same lane.
+    {
+        Army a("A");
+        a.add(std::make_shared<Healer>());
+        a.add(std::make_shared<GulyayGorod>());
+        a.add(std::make_shared<GulyayGorod>());
+        auto light = std::make_shared<LightInfantry>();
+        light->setHealth(35);
+        a.add(light); // row 1, lane 0: exactly one cell behind the healer
+        Army b = armyWithFortresses("B", 3);
+        Battlefield field(a, b, FormationType::WideBridge);
+        for (int i = 0; i < 30 && light->health() < light->maxHealth(); ++i) field.resolveCombat();
+        assert(light->health() > 35);
+    }
+
+    // 5. A healer two cells away on a narrow bridge cannot heal.
+    {
+        Army a("A");
+        auto light = std::make_shared<LightInfantry>();
+        light->setHealth(30);
+        a.add(light);
+        a.add(std::make_shared<GulyayGorod>());
+        a.add(std::make_shared<Healer>());
+        Army b = armyWithFortresses("B", 2);
+        Battlefield field(a, b, FormationType::Bridge);
+        for (int i = 0; i < 10; ++i) field.resolveCombat();
+        assert(light->health() == 30);
+        assert(containsText(field.allLogs(), "нет повреждённого лёгкого пехотинца или лучника"));
+    }
+
+    // 6. Healer must not heal a wizard, healer, heavy infantry or Gulyay-Gorod.
+    {
+        Army a("A");
+        a.add(std::make_shared<Wizard>());
+        auto healer = std::make_shared<Healer>();
+        a.add(healer);
+        auto heavy = std::make_shared<HeavyInfantry>();
+        a.add(heavy);
+        Army b = armyWithFortresses("B", 2);
+        Battlefield field(a, b, FormationType::Bridge);
+        field.resolveCombat();
+        assert(!containsText(field.allLogs(), "восстановил"));
+        assert(containsText(field.allLogs(), "нет повреждённого лёгкого пехотинца или лучника"));
+    }
+
+    // 7. Wizard clones only adjacent light infantry/archers and preserves HP.
+    {
+        Army a("A");
+        auto light = std::make_shared<LightInfantry>();
+        light->setHealth(37);
+        a.add(light);
+        auto wizard = std::make_shared<Wizard>(100); // deterministic for this test
+        a.add(wizard);
+        a.add(std::make_shared<Healer>()); // adjacent but not cloneable
+        Army b = armyWithFortresses("B", 5);
+        Battlefield field(a, b, FormationType::Bridge);
+        field.resolveCombat();
+        assert(a.units().size() == 4);
+        assert(a.units()[1]->typeName() == "LightInfantry");
+        assert(a.units()[1]->health() == 37);
+        assert(a.units()[2]->baseUnit() == wizard.get());
+        assert(containsText(field.allLogs(), "поставил её перед собой"));
+    }
+
+    // 8. Wizard cannot clone a light infantryman three cells away.
+    {
+        Army a("A");
+        auto wizard = std::make_shared<Wizard>(100);
+        a.add(wizard);
+        a.add(std::make_shared<GulyayGorod>());
+        a.add(std::make_shared<GulyayGorod>());
+        auto light = std::make_shared<LightInfantry>();
+        light->setHealth(42);
+        a.add(light); // distance 3 from wizard on a narrow bridge
+        Army b = armyWithFortresses("B", 5);
+        Battlefield field(a, b, FormationType::Bridge);
+        field.resolveCombat();
+        assert(a.units().size() == 4);
+        assert(containsText(field.allLogs(), "рядом нет лёгкого пехотинца или лучника"));
+    }
+
+    // 9. Ability header is written every round even without ability-capable units.
+    {
+        Army a("A"); a.add(std::make_shared<HeavyInfantry>());
+        Army b("B"); b.add(std::make_shared<HeavyInfantry>());
+        Battlefield field(a, b, FormationType::Wall);
+        field.resolveCombat();
+        assert(containsText(field.allLogs(), "СПЕЦИАЛЬНЫЕ СПОСОБНОСТИ:"));
+        assert(containsText(field.allLogs(), "нет доступных применений"));
+    }
+
+
+    // 10. If an upper lane is empty on the wide bridge, surviving lanes
+    // move upward before front-line matching. The two remaining enemy lanes
+    // must engage the first two lanes instead of waiting forever in the lower
+    // positions and causing a false draw.
+    {
+        Army a("Верхняя армия");
+        a.add(std::make_shared<LightInfantry>()); // lane 0
+        a.add(std::make_shared<LightInfantry>()); // lane 1
+        a.add(std::make_shared<LightInfantry>()); // lane 2
+
+        Army b("Армия снизу");
+        b.add(std::make_shared<HeavyInfantry>()); // lane 0, destroyed before battle
+        b.add(std::make_shared<HeavyInfantry>()); // lane 1 -> moves to lane 0
+        b.add(std::make_shared<HeavyInfantry>()); // lane 2 -> moves to lane 1
+        auto deadUpperLane = b.units()[0];
+        deadUpperLane->setHealth(0);
+
+        Battlefield field(a, b, FormationType::WideBridge);
+        field.setRound(1);
+        field.resolveCombat();
+
+        assert(b.units().size() == 2);
+        assert(b.wideLaneAt(0) == 0);
+        assert(b.wideLaneAt(1) == 1);
+        assert(b.units()[0]->health() < b.units()[0]->maxHealth());
+        assert(b.units()[1]->health() < b.units()[1]->maxHealth());
+        assert(containsText(field.allLogs(), "ПЕРЕСТРОЕНИЕ"));
+        assert(!field.isDraw());
+    }
+
+    // 11. In a wall formation, when the top position is empty, the following
+    // soldiers advance into it and engage the opposing first row immediately.
+    {
+        Army a("Синяя армия");
+        a.add(std::make_shared<LightInfantry>());
+        a.add(std::make_shared<LightInfantry>());
+        a.add(std::make_shared<LightInfantry>());
+
+        Army b("Красная армия");
+        b.add(std::make_shared<HeavyInfantry>());
+        b.add(std::make_shared<HeavyInfantry>());
+        b.add(std::make_shared<HeavyInfantry>());
+        auto fallenFront = b.units()[0];
+        auto nextInLine = b.units()[1];
+        fallenFront->setHealth(0);
+
+        Battlefield field(a, b, FormationType::Wall);
+        field.setRound(1);
+        field.resolveCombat();
+
+        assert(b.units().size() == 2);
+        assert(b.units()[0].get() == nextInLine.get());
+        assert(b.units()[0]->health() < b.units()[0]->maxHealth());
+        assert(containsText(field.allLogs(), "ПЕРЕСТРОЕНИЕ"));
+        assert(!field.isDraw());
+    }
+
+    // 12. On the wide bridge a clone keeps the wizard's lane and is placed
+    // immediately in front of him. The lane information survives JSON save/load.
+    {
+        Army a("A");
+        auto light = std::make_shared<LightInfantry>();
+        light->setHealth(33);
+        a.add(light); // lane 0
+        auto wizard = std::make_shared<Wizard>(100);
+        a.add(wizard); // lane 1, same row as light
+        a.add(std::make_shared<GulyayGorod>()); // lane 2
+        Army b = armyWithFortresses("B", 3);
+        Battlefield field(a, b, FormationType::WideBridge);
+        field.resolveCombat();
+        assert(a.units().size() == 4);
+        assert(a.units()[1]->typeName() == "LightInfantry");
+        assert(a.units()[1]->health() == 33);
+        assert(a.wideLaneAt(1) == 1);
+        assert(a.wideLaneAt(2) == 1);
+        assert(a.wideDepthAt(1) == 0);
+        assert(a.wideDepthAt(2) == 1);
+
+        const std::string saved = serializeGame(a, b, 1, FormationType::WideBridge);
+        auto restored = deserializeGame(saved);
+        assert(restored.army1.wideLaneAt(1) == 1);
+        assert(restored.army1.wideLaneAt(2) == 1);
+        assert(restored.army1.wideDepthAt(2) == 1);
+    }
+
+    std::cout << "All Project War ability-rule smoke tests passed.\n";
+    return 0;
+}
