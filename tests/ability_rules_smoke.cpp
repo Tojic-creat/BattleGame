@@ -270,7 +270,28 @@ int main() {
         assert(restored.army1.wideDepthAt(2) == 1);
     }
 
-    // 13. GameSession uses the Memento history to undo and redo a full game state.
+    // 13. Removing a buff from the army must not invalidate shared_ptr
+    // snapshots of the decorated unit that the current combat round still uses.
+    // The old object remains a valid decorator until those snapshots are released.
+    {
+        Army a("A");
+        auto original = std::make_shared<HeavyInfantry>();
+        auto decorated = makeBuff(BuffType::Shield, original);
+        auto snapshot = decorated; // same kind of snapshot held by frontUnits()
+        a.add(decorated);
+
+        auto decorator = std::dynamic_pointer_cast<BuffDecorator>(decorated);
+        assert(decorator != nullptr);
+        auto undecorated = decorator->inner(); // copy; do not empty decorator
+        assert(a.replace(decorated.get(), undecorated));
+
+        assert(snapshot->health() == 120);
+        assert(snapshot->defense() == 18);
+        assert(a.units()[0]->health() == 120);
+        assert(a.units()[0]->defense() == 15);
+    }
+
+    // 14. GameSession uses the Memento history to undo and redo a full game state.
     {
         Army a("A");
         a.add(std::make_shared<GulyayGorod>());

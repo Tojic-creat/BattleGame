@@ -59,6 +59,12 @@ cmake -S . -B build
 cmake --build build --config Release
 ```
 
+## Исправление вылета при снятии баффа
+
+В этой версии исправлена ошибка, которая могла приводить к аварийному завершению боя при снятии баффа с тяжёлого пехотинца. Причина была в том, что код перемещал внутренний объект из `BuffDecorator`, хотя текущий раунд ещё мог хранить `shared_ptr` на этот декоратор. Следующий вызов `health()` у такого объекта обращался к пустому указателю. Теперь при снятии баффа в армию устанавливается копия `shared_ptr` на внутренний юнит, а уже созданные снимки бойцов остаются безопасными до конца текущего раунда.
+
+Добавлен регрессионный тест на сохранение работоспособности снимка декоратора после его замены в армии. Дополнительно движок проверен на 200 автоматических боях с составом армий из диагностируемого сохранения под AddressSanitizer: ошибка обращения к пустому указателю не повторилась.
+
 ## Что перенесено в игровой движок
 
 - Шесть типов юнитов и их исходные характеристики.
@@ -96,19 +102,15 @@ cmake --build build --config Release
 
 ## Проверка правил
 
-В проект добавлен smoke-тест `tests/ability_rules_smoke.cpp`. Его можно собрать тем же MinGW 15.1:
+В проект добавлен smoke-тест `tests/ability_rules_smoke.cpp`. Для его сборки и запуска используйте CMake:
 
 ```powershell
-$env:Path = "C:\Qt\Tools\mingw1510_64\bin;C:\Qt\6.12.1\mingw_64\bin;$env:Path"
-g++ -std=c++20 -O2 .\tests\ability_rules_smoke.cpp -o .\ability_rules_smoke.exe
-.\ability_rules_smoke.exe
+cmake -S . -B build-tests -DPROJECT_WAR_ENABLE_QT=OFF -DPROJECT_WAR_BUILD_TESTS=ON
+cmake --build build-tests --target ability_rules_smoke --parallel 4
+ctest --test-dir build-tests --output-on-failure
 ```
 
-Ожидаемый результат:
-
-```text
-All Project War ability-rule smoke tests passed.
-```
+Ожидаемый результат — `100% tests passed`.
 
 ## Отличия и ограничения переноса
 

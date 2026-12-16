@@ -479,9 +479,14 @@ private:
         auto buff = std::dynamic_pointer_cast<BuffDecorator>(target);
         if (!buff || randomUnit() >= buff->removeChance()) return;
         const std::string targetDescription = describe(target);
-        auto inner = buff->releaseInner();
+        // Do not move the wrapped unit out of the decorator here. resolveCombat()
+        // keeps shared_ptr snapshots of the front line for the current round.
+        // Those snapshots may still refer to this decorator after it is replaced
+        // in the Army. Moving inner_ out would leave the snapshot with a null
+        // inner pointer and the next health()/hit() call would crash.
+        auto inner = buff->inner(); // take a shared_ptr copy; keep old snapshots valid
         Army& targetArmy = armyContaining(target.get());
-        targetArmy.replace(target.get(), inner);
+        targetArmy.replace(target.get(), std::move(inner));
         log("БАФФ: с юнита " + targetDescription + " снят бафф «" + buffName(buff->buffType()) + "».");
     }
     void cleanupDead() {

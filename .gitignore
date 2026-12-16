@@ -5,3 +5,6 @@
 /*.exe
 /damage.log
 /saved_games/
+
+# Runtime logs
+damage.log

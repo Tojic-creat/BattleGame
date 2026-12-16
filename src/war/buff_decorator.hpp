@@ -44,7 +44,6 @@ public:
     virtual double removeChance() const = 0;
     virtual BuffType buffType() const = 0;
     const std::shared_ptr<Unit>& inner() const { return inner_; }
-    std::shared_ptr<Unit> releaseInner() { return std::move(inner_); }
 private:
     std::shared_ptr<Unit> inner_;
 };
