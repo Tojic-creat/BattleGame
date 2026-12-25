@@ -6,7 +6,7 @@ namespace war {
 
 class GameSession;
 
-// Command: wraps a user action so the UI does not call game logic directly.
+// Command: завершает действие пользователя, чтобы пользовательский интерфейс не вызывал логику игры напрямую.
 class IGameCommand {
 public:
     virtual ~IGameCommand() = default;
